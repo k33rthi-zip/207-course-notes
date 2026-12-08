@@ -35,10 +35,3 @@ public class FirstLetters {
         return letters.toString();
     }
 }
-
-
-"""
-Rough Notes
-From the string split it based on space
-then take the first letter of each word
-"""
