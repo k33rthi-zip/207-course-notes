@@ -22,14 +22,10 @@ public class DigitSum {
      */
     public static int digitSum(int n) {
         sum = 0;
-        divisor = 10;
 
         while (n =! 0 ){
-            currNumber = n % divisor;
-            sum += currNumber;
-
+            sum += Math.abs(n % 10);
             n = n / 10;
-            divisor = divisor *10;
         }
         return sum;
     }
