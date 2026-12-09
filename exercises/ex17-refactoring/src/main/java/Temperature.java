@@ -1,70 +1,124 @@
+import java.util.Locale;
+
 /**
- * Exercise (Chapter 13: Refactoring) — Replace Constructor with Factory Method.
+ * Exercise (Chapter 13: Refactoring Techniques) — cleaning up a long method.
  *
- * Right now callers build a Temperature with {@code new Temperature(celsius)},
- * which is easy to misread: is that number Celsius or Fahrenheit? Applying the
- * "Replace Constructor with Factory Method" refactoring, add two clearly-named
- * static factory methods so the caller's intent is obvious. Complete
- * {@link #fromCelsius(double)} and {@link #fromFahrenheit(double)}. Edit only
- * this file.
+ * <p>This exercise works differently from most of the others: <strong>the code
+ * below is already correct and {@code OrderSummaryTest} already passes.</strong>
+ * Your job is not to make a red test go green — it is to improve the
+ * <em>structure</em> of {@link #summarize(String, String[], double[])} without
+ * changing what it does. When you are finished, every test in
+ * {@code OrderSummaryTest} must <strong>still pass</strong>. That is the whole
+ * point of refactoring: behaviour is preserved, design improves.
  *
- * (Once the factories exist, a common next step is to make the constructor
- * {@code private} so callers must go through them — try it and re-run the tests.)
+ * <p>Refactorings to apply (see the {@code // TODO} markers in the body):
  *
- * Relevant reading: 13.8. Replace Constructor with Factory Method.
+ * <ul>
+ *   <li><em>Extract Method</em> (13.2) — the report-building block at the end is
+ *       a separate job and belongs in its own method; so is the per-item line
+ *       formatting.
+ *   <li><em>Split Loop</em> (13.5) — one loop currently does two unrelated jobs
+ *       (totalling prices and counting premium items). Split it into two loops,
+ *       each doing one thing, then consider extracting each into its own method.
+ *   <li><em>Slide Statements</em> (13.6) — several accumulator variables are
+ *       declared far above the code that uses them. Slide each declaration down
+ *       next to its first use so related code sits together.
+ *   <li><em>Replace magic numbers with named constants</em> — {@code 0.13},
+ *       {@code 200.0}, {@code 0.10} and {@code 100.0} appear as bare literals.
+ *       Give each one a {@code private static final} constant with a name that
+ *       explains it.
+ * </ul>
+ *
+ * <p>You do not have to do this by hand: IntelliJ's automated Extract Method
+ * (Ctrl+Alt+M on Windows/Linux, ⌥⌘M on macOS) will do most of the work — select
+ * the statements, invoke it, and name the new method. "Introduce Constant"
+ * (Ctrl+Alt+C / ⌥⌘C) handles the magic numbers.
+ *
+ * <p>Work in small steps and <strong>re-run the tests after every step</strong>.
+ * If a step turns the tests red, undo it and try a smaller one. Edit only this
+ * file — {@code OrderSummaryTest} is off limits.
+ *
+ * <p>Relevant reading: 13.2 Extract Method, 13.5 Split Loop, 13.6 Slide
+ * Statements.
  */
-public class Temperature {
+public class OrderSummary {
 
-  private final double celsius;
+  private static final double PREMIUM_ITEM_THRESHOLD = 100.0;
+  private static final double DISCOUNT_THRESHOLD = 200.0;
+  private static final double DISCOUNT_RATE = 0.10;
+  private static final double TAX_RATE = 0.13;
 
   /**
-   * Creates a Temperature from a value in degrees Celsius.
+   * Builds a human-readable, multi-line summary of an order.
    *
-   * @param celsius the temperature in degrees Celsius
+   * <p>An order gets a 10% discount when its subtotal is more than $200, and tax
+   * is then charged on the discounted amount. An item costing $100 or more counts
+   * as a "premium" item.
+   *
+   * @param customer the customer's name
+   * @param itemNames the name of each item, in order
+   * @param itemPrices the price of each item, in the same order as {@code itemNames}
+   * @return the formatted summary, with lines separated by {@code \n}
    */
-  public Temperature(double celsius) {
-    this.celsius = celsius;
+  public static String summarize(String customer, String[] itemNames, double[] itemPrices) {
+    double subtotal = calculateSubtotal(itemPrices);
+    int premiumCount = countPremiumItems(itemPrices);
+
+    double discount = 0.0;
+    if (subtotal > DISCOUNT_THRESHOLD) {
+      discount = subtotal * DISCOUNT_RATE;
+    }
+
+    double taxable = subtotal - discount;
+    double tax = taxable * TAX_RATE;
+    double total = taxable + tax;
+
+    return formatReport(customer, itemNames, itemPrices, premiumCount, subtotal, discount, tax, total);
   }
 
-  /**
-   * Returns this temperature in degrees Celsius.
-   *
-   * @return degrees Celsius
-   */
-  public double getCelsius() {
-    return celsius;
+  private static double calculateSubtotal(double[] itemPrices) {
+    double subtotal = 0.0;
+    for (int i = 0; i < itemPrices.length; i++) {
+      subtotal += itemPrices[i];
+    }
+    return subtotal;
   }
 
-  /**
-   * Returns this temperature in degrees Fahrenheit.
-   *
-   * @return degrees Fahrenheit
-   */
-  public double getFahrenheit() {
-    return celsius * 9 / 5 + 32;
+  private static int countPremiumItems(double[] itemPrices) {
+    int count = 0;
+    for (int i = 0; i < itemPrices.length; i++) {
+      if (itemPrices[i] >= PREMIUM_ITEM_THRESHOLD) {
+        count++;
+      }
+    }
+    return count;
   }
 
-  /**
-   * Creates a Temperature from a value in degrees Celsius.
-   *
-   * @param celsius degrees Celsius
-   * @return a Temperature representing that value
-   */
-  public static Temperature fromCelsius(double celsius) {
-    // TODO: return a Temperature for this Celsius value.
-    return null;
+  private static String formatItemLine(String name, double price) {
+    return String.format(Locale.US, "%s: $%.2f\n", name, price);
   }
 
-  /**
-   * Creates a Temperature from a value in degrees Fahrenheit, converting it to
-   * Celsius first.
-   *
-   * @param fahrenheit degrees Fahrenheit
-   * @return a Temperature representing that value
-   */
-  public static Temperature fromFahrenheit(double fahrenheit) {
-    // TODO: convert Fahrenheit to Celsius, (fahrenheit - 32) * 5 / 9, and return
-    //       a Temperature for it.
-    return null;
+  private static String formatReport(
+      String customer,
+      String[] itemNames,
+      double[] itemPrices,
+      int premiumCount,
+      double subtotal,
+      double discount,
+      double tax,
+      double total) {
+    StringBuilder report = new StringBuilder();
+    report.append("Order summary for ").append(customer).append("\n");
+    report.append("----------------------\n");
+    for (int i = 0; i < itemNames.length; i++) {
+      report.append(formatItemLine(itemNames[i], itemPrices[i]));
+    }
+    report.append(String.format(Locale.US, "Items: %d\n", itemNames.length));
+    report.append(String.format(Locale.US, "Premium items: %d\n", premiumCount));
+    report.append(String.format(Locale.US, "Subtotal: $%.2f\n", subtotal));
+    report.append(String.format(Locale.US, "Discount: $%.2f\n", discount));
+    report.append(String.format(Locale.US, "Tax: $%.2f\n", tax));
+    report.append(String.format(Locale.US, "Total: $%.2f", total));
+    return report.toString();
   }
 }
